@@ -28,6 +28,8 @@ npm ci --prefix extension
 npm run build --prefix extension
 
 cd app
+# Apple Silicon only (.app + .dmg, with native macOS window controls):
+npm run tauri:build:macos-arm
 # Native architecture (.app + .dmg):
 npm run tauri:build
 # Or a universal binary:

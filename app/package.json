@@ -13,6 +13,7 @@
     "build:sidecar": "node ../scripts/build-sidecar.mjs",
     "build:sidecar:debug": "node ../scripts/build-sidecar.mjs --debug",
     "tauri:build": "npm run build:sidecar && tauri build",
+    "tauri:build:macos-arm": "node ../scripts/build-sidecar.mjs --target aarch64-apple-darwin && tauri build --target aarch64-apple-darwin --bundles app,dmg",
     "tauri:dev": "npm run build:sidecar:debug && tauri dev"
   },
   "dependencies": {

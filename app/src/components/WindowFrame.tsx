@@ -3,7 +3,7 @@ import { Icon } from "../design/icons";
 import { inTauri } from "../lib/api";
 import { demoHost } from "../lib/demoHost";
 import { t } from "../lib/i18n";
-import { win } from "../lib/win";
+import { nativeWindowControls, win } from "../lib/win";
 
 /** Preview sizes mirror `spec()` in src-tauri/src/windows.rs (used only in the browser preview). */
 export const WINDOW_SIZES: Record<string, [number, number]> = {
@@ -34,8 +34,8 @@ interface Props {
 }
 
 /**
- * Frame for undecorated, transparent secondary windows: rounded glass shell, draggable
- * title bar and its own caption buttons. Shows the native window after the first paint.
+ * Glass shell for secondary windows, with native macOS controls or custom caption buttons.
+ * Shows the native window after the first paint.
  * Outside Tauri the window is staged at its real size on a wallpaper for previews.
  */
 export function WindowFrame({ kind, title, icon, actions, onClose, minimizable, children, className, bare }: Props) {
@@ -55,6 +55,20 @@ export function WindowFrame({ kind, title, icon, actions, onClose, minimizable, 
 
   const close = onClose ?? (() => void win.close());
   useEffect(() => {
+    if (!nativeWindowControls || bare) return;
+    // Native close must run the same cancellation/cleanup as the custom close button.
+    let disposed = false;
+    let off: (() => void) | undefined;
+    void win.onCloseRequested(close).then((unlisten) => {
+      if (disposed) unlisten?.();
+      else off = unlisten;
+    });
+    return () => {
+      disposed = true;
+      off?.();
+    };
+  }, [close, bare]);
+  useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector(".modal-scrim, .menu--floating")) close();
     };
@@ -63,7 +77,7 @@ export function WindowFrame({ kind, title, icon, actions, onClose, minimizable, 
   }, [close]);
 
   const frame = (
-    <div className={`wframe glass-strong ${className ?? ""}`}>
+    <div className={`wframe glass-strong ${nativeWindowControls && !bare ? "wframe--native" : ""} ${className ?? ""}`}>
       {!bare && (
         <header className="wtitle" data-tauri-drag-region>
           {icon}
@@ -71,16 +85,18 @@ export function WindowFrame({ kind, title, icon, actions, onClose, minimizable, 
             {title}
           </span>
           {actions}
-          <div className="caption">
-            {minimizable && (
-              <button type="button" className="caption__btn" aria-label={t("Minimize")} onClick={() => void win.minimize()}>
-                <Icon name="minimize" size={16} strokeWidth={1.25} />
+          {!nativeWindowControls && (
+            <div className="caption">
+              {minimizable && (
+                <button type="button" className="caption__btn" aria-label={t("Minimize")} onClick={() => void win.minimize()}>
+                  <Icon name="minimize" size={16} strokeWidth={1.25} />
+                </button>
+              )}
+              <button type="button" className="caption__btn caption__btn--close" aria-label={t("Close")} onClick={close}>
+                <Icon name="close" size={16} strokeWidth={1.4} />
               </button>
-            )}
-            <button type="button" className="caption__btn caption__btn--close" aria-label={t("Close")} onClick={close}>
-              <Icon name="close" size={16} strokeWidth={1.4} />
-            </button>
-          </div>
+            </div>
+          )}
         </header>
       )}
       {children}

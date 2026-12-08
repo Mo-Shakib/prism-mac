@@ -306,9 +306,10 @@ fn create(app: &AppHandle, kind: &str, label: &str, route: &str) -> tauri::Resul
         .inner_size(width, height)
         .min_inner_size(min_w, min_h)
         .resizable(sp.resizable)
-        .decorations(false)
+        // The drop zone stays a floating circle; other macOS windows use AppKit controls.
+        .decorations(cfg!(target_os = "macos") && kind != "dropzone")
         .transparent(true)
-        .shadow(false)
+        .shadow(cfg!(target_os = "macos") && kind != "dropzone")
         .always_on_top(sp.always_on_top)
         .skip_taskbar(matches!(kind, "mini" | "dropzone"))
         // Windows: hidden until the page has painted (no white flash). macOS and Linux: shown

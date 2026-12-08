@@ -2,6 +2,9 @@
 
 import { api, inTauri } from "./api";
 import { demoHost } from "./demoHost";
+import { IS_MAC } from "./platform";
+
+export const nativeWindowControls = inTauri && IS_MAC;
 
 async function current() {
   if (!inTauri) return null;
@@ -29,7 +32,13 @@ export const win = {
   minimize: async () => (await current())?.minimize(),
   toggleMaximize: async () => (await current())?.toggleMaximize(),
   isMaximized: async () => (await (await current())?.isMaximized()) ?? false,
+  isFullscreen: async () => (await (await current())?.isFullscreen()) ?? false,
   onResized: async (cb: () => void) => (await current())?.onResized(cb),
+  onCloseRequested: async (cb: () => void) =>
+    (await current())?.onCloseRequested((event) => {
+      event.preventDefault();
+      cb();
+    }),
   setAlwaysOnTop: async (on: boolean) => (await current())?.setAlwaysOnTop(on),
 };
 

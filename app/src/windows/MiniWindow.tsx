@@ -81,13 +81,14 @@ function useFitHeight(rows: number) {
     void (async () => {
       const { getCurrentWindow, LogicalSize, PhysicalPosition } = await import("@tauri-apps/api/window");
       const win = getCurrentWindow();
-      const [scale, pos, size, inner] = await Promise.all([win.scaleFactor(), win.outerPosition(), win.outerSize(), win.innerSize()]);
+      const [scale, pos, inner] = await Promise.all([win.scaleFactor(), win.outerPosition(), win.innerSize()]);
       const width = Math.round(MINI_WIDTH * zoom);
       const target = Math.round(height * scale);
       const wider = Math.round(width * scale) - inner.width;
-      if (Math.abs(target - size.height) < 2 && Math.abs(wider) < 2) return;
+      if (Math.abs(target - inner.height) < 2 && Math.abs(wider) < 2) return;
       await win.setSize(new LogicalSize(Math.abs(wider) < 2 ? inner.width / scale : width, height));
-      await win.setPosition(new PhysicalPosition(Math.abs(wider) < 2 ? pos.x : pos.x - wider, pos.y + size.height - target));
+      // Use the content height so the native title bar keeps the same bottom anchor.
+      await win.setPosition(new PhysicalPosition(Math.abs(wider) < 2 ? pos.x : pos.x - wider, pos.y + inner.height - target));
     })().catch(() => undefined);
   }, [rows, zoom]);
 }

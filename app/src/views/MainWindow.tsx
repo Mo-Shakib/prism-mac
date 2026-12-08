@@ -62,7 +62,8 @@ export function MainWindow() {
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.os = /Mac/i.test(navigator.userAgent) ? "mac" : /Windows/i.test(navigator.userAgent) ? "windows" : "linux";
-    const sync = () => void win.isMaximized().then((m) => root.toggleAttribute("data-maximized", m));
+    const sync = () => void Promise.all([win.isMaximized(), win.isFullscreen()])
+      .then(([maximized, fullscreen]) => root.toggleAttribute("data-maximized", maximized || fullscreen));
     sync();
     let off: (() => void) | undefined;
     void win.onResized(sync).then((u) => (off = u));

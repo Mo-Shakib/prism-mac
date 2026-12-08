@@ -284,6 +284,13 @@ html[data-window="main"] .win::after {
 html[data-window="main"] .modal-scrim { border-radius: var(--win-radius); }
 html[data-window="main"][data-maximized] { --win-radius: 0px; }
 
+/* The native macOS title bar meets the content with a straight lower edge. */
+html[data-window="main"][data-os="mac"] .win,
+.wframe--native {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
 /* ---- right-to-left (Arabic) ------------------------------------------------------- */
 /* Layout mirrors through logical properties; these cover what doesn't. */
 [dir="rtl"] .icon:is([data-icon="chevron-right"], [data-icon="chevron-left"], [data-icon="chevrons-right"], [data-icon="arrow-right"], [data-icon="arrow-left"]) { transform: scaleX(-1); }

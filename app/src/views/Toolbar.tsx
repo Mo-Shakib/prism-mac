@@ -9,7 +9,7 @@ import { t, tk } from "../lib/i18n";
 import { canPause, canResume, displayName } from "../lib/present";
 import { useApp } from "../lib/store";
 import { attempt, useUi } from "../lib/ui";
-import { win } from "../lib/win";
+import { nativeWindowControls, win } from "../lib/win";
 import { keyLabel } from "../lib/platform";
 
 /** Toolbar buttons Settings › Appearance can hide (#224, #222); Add URL, Resume, Pause and Delete
@@ -100,7 +100,7 @@ export function Toolbar() {
       {noTray && <IconButton icon="power" label={t("Quit Prism")} onClick={() => void api.quit()} />}
       {/* Settings is the gear at the bottom of the sidebar; without the sidebar it's here. */}
       {compact && <IconButton icon="options" label={t("Settings")} kbd="Ctrl ," onClick={() => ui().openSheet({ kind: "settings" })} />}
-      <Caption />
+      {!nativeWindowControls && <Caption />}
     </header>
   );
 }
