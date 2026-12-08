@@ -121,13 +121,14 @@ jobs:
             echo "::error::Set TAURI_SIGNING_PRIVATE_KEY in this fork's Actions secrets."
             exit 1
           fi
-          npm run tauri -- build --target aarch64-apple-darwin --bundles app,dmg --config "$RUNNER_TEMP/macos-release.json"
+          npm run tauri -- build --target aarch64-apple-darwin --bundles app --config "$RUNNER_TEMP/macos-release.json"
       - name: Verify and package release files
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
           SOURCE_SHA: ${{ needs.sync.outputs.sha }}
           UPSTREAM_TAG: ${{ needs.sync.outputs.upstream }}
         run: |
+          python3 scripts/macos-fork.py dmg "$RELEASE_VERSION"
           file target/aarch64-apple-darwin/release/bundle/macos/Prism.app/Contents/MacOS/prism
           test "$(lipo -archs target/aarch64-apple-darwin/release/bundle/macos/Prism.app/Contents/MacOS/prism)" = arm64
           test "$(lipo -archs target/aarch64-apple-darwin/release/bundle/macos/Prism.app/Contents/MacOS/prism-native-host)" = arm64

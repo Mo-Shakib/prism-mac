@@ -7,6 +7,8 @@ import json
 import pathlib
 import re
 import shutil
+import subprocess
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REPOSITORY = "Mo-Shakib/prism-mac"
@@ -102,6 +104,26 @@ def package(bundle_dir, destination, version, source, upstream):
     (destination / "SHA256SUMS.txt").write_text("".join(checksums))
 
 
+def create_dmg(bundle_dir, version, root=ROOT):
+    # Avoid Finder AppleScript: it is unreliable on unattended GitHub runners.
+    if not re.fullmatch(r"\d+\.\d+\.\d+-mac\.\d+", version):
+        raise ValueError("Expected a personal macOS release version")
+    destination = bundle_dir / f"dmg/Prism_{version}_aarch64.dmg"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="prism-macos-dmg-") as directory:
+        stage = pathlib.Path(directory) / "Prism"
+        stage.mkdir()
+        shutil.copytree(bundle_dir / "macos/Prism.app", stage / "Prism.app", symlinks=True)
+        (stage / "Applications").symlink_to("/Applications", target_is_directory=True)
+        extensions = stage / "Browser Extension"
+        extensions.mkdir()
+        for browser, name in [("chromium", "Chrome, Edge, Brave"), ("firefox", "Firefox")]:
+            shutil.copytree(root / f"extension/build/{browser}", extensions / name)
+        shutil.copy2(root / "packaging/macos/README-extension.txt", extensions / "How to install.txt")
+        subprocess.run(["hdiutil", "create", "-volname", "Prism", "-srcfolder", str(stage),
+                        "-ov", "-format", "UDZO", str(destination.resolve())], check=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -109,6 +131,10 @@ def main():
     version_parser = sub.add_parser("version")
     version_parser.add_argument("number", type=int)
     version_parser.add_argument("config", type=pathlib.Path)
+    dmg_parser = sub.add_parser("dmg")
+    dmg_parser.add_argument("version")
+    dmg_parser.add_argument("--bundles", type=pathlib.Path,
+                            default=ROOT / "target/aarch64-apple-darwin/release/bundle")
     package_parser = sub.add_parser("package")
     package_parser.add_argument("version")
     package_parser.add_argument("source")
@@ -128,6 +154,8 @@ def main():
             "bundle": {"createUpdaterArtifacts": True, "macOS": {"bundleVersion": str(args.number)}},
         }) + "\n")
         print(version)
+    elif args.command == "dmg":
+        create_dmg(args.bundles, args.version)
     else:
         package(args.bundles, args.out, args.version, args.source, args.upstream)
 
