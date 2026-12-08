@@ -1,3 +1,7 @@
+> **Personal macOS fork:** [Download the Apple Silicon build](https://github.com/Mo-Shakib/prism-mac/releases/latest)
+> with native macOS window controls. Updates stay on this fork's signed release channel.
+> See [how this fork receives upstream updates](docs/BUILD_MACOS.md#personal-fork-mo-shakibprism-mac).
+
 <p align="center">
   <img src="assets/brand/png/app-icon-256.png" width="120" alt="Prism">
 </p>

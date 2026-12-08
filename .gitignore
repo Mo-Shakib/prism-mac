@@ -12,6 +12,8 @@ Thumbs.db
 *.log
 !docs/research/**/*.log
 /dist-release
+/.local
+**/__pycache__
 /app/src-tauri/binaries
 
 # Rendered films ship as release assets (too large for git)

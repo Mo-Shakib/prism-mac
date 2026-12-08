@@ -10,6 +10,8 @@ permissions:
 
 jobs:
   build:
+    # This fork publishes exclusively through macos-native.yml with its own updater key.
+    if: github.repository == 'FortoGraphy/prism-download-manager'
     name: Build ${{ matrix.name }}
     strategy:
       fail-fast: false
@@ -133,7 +135,7 @@ jobs:
   publish:
     name: Publish GitHub release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.repository == 'FortoGraphy/prism-download-manager' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     env:
       # Where the in-app updater downloads its bundles from. Publishing there needs the

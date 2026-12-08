@@ -1,5 +1,46 @@
 # Building Prism on macOS
 
+## Personal fork: Mo-Shakib/prism-mac
+
+The `macos-native` branch maintains the Apple Silicon build with native macOS window
+controls. Its default branch is also `macos-native`; keep it as the default so scheduled
+Actions and manual runs use the personal pipeline.
+
+The **Personal macOS ARM64** workflow runs after pushes, on manual dispatch, and daily at
+02:23 UTC. It merges the latest stable upstream release into `macos-native`, verifies the
+native controls and personal update channel, runs tests, and builds only
+`aarch64-apple-darwin`. A merge conflict or failed customization check stops the run
+without publishing a replacement. Fix the conflict on this branch and push to retry.
+
+Successful builds publish a DMG and signed updater archive to
+<https://github.com/Mo-Shakib/prism-mac/releases/latest>. Versions use
+`<upstream-version>-mac.<workflow-run-number>`, so rebuilding the same upstream version
+still gives the updater a newer revision. Unchanged daily checks skip the build once
+that source commit has a release. Original cross-platform release jobs are disabled in
+this fork; only this workflow may publish its personal update channel.
+
+Install a pipeline-built app manually once to switch away from the original updater.
+After that, **Restart & update** downloads only this fork's signed ARM64 builds. The
+download engine and saved data location remain the same. Before the first personal
+release, update checks may report that no release exists.
+
+The public updater key lives in `packaging/macos/updater.pub` and
+`app/src-tauri/tauri.macos.conf.json`. Its matching private key is stored as the fork's
+Actions secret `TAURI_SIGNING_PRIVATE_KEY`. A local backup is in
+`.local/prism-mac-updater.key` (ignored by Git, owner-readable only). Back it up privately;
+losing this key requires another manual app installation to trust a replacement key.
+Never commit the private key or print it in Actions logs. The updater key is separate
+from Apple Developer signing; these builds are ad-hoc signed and not notarized.
+
+To run the same protection checks locally:
+
+```bash
+python3 scripts/macos-fork.py verify
+python3 -m unittest discover -s scripts -p 'test_macos_fork.py'
+```
+
+## Original build guide
+
 Prism was developed and tested on Windows and Linux. The code base is fully
 macOS-buildable — every OS-specific piece sits behind `#[cfg(target_os = "macos")]`
 implementations — but it has **not been run on a Mac yet**. Follow these steps exactly and

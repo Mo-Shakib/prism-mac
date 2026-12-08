@@ -1,0 +1,173 @@
+name: Personal macOS ARM64
+
+on:
+  push:
+    branches: [macos-native]
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: personal-macos-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    name: Merge stable upstream updates
+    if: github.repository == 'Mo-Shakib/prism-mac' && github.ref == 'refs/heads/macos-native'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.sync.outputs.sha }}
+      upstream: ${{ steps.sync.outputs.upstream }}
+      build: ${{ steps.sync.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: macos-native
+          fetch-depth: 0
+      - name: Merge latest stable release without discarding customizations
+        id: sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          upstream_tag=$(gh api repos/FortoGraphy/prism-download-manager/releases/latest --jq .tag_name)
+          if [[ ! "$upstream_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected a stable upstream release tag."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --no-tags https://github.com/FortoGraphy/prism-download-manager.git "refs/tags/$upstream_tag"
+          if ! git merge --no-edit FETCH_HEAD; then
+            git merge --abort
+            echo "::error::Upstream conflicts with your fork. No changes were pushed or released; resolve the merge on macos-native."
+            exit 1
+          fi
+          python3 scripts/macos-fork.py verify
+          python3 -m unittest discover -s scripts -p 'test_macos_fork.py'
+          source_sha=$(git rev-parse HEAD)
+          # Pushes made with GITHUB_TOKEN don't start a second workflow; build below in this run.
+          git push origin HEAD:macos-native
+          published_sha=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .target_commitish 2>/dev/null || true)
+          build=true
+          if [[ "$GITHUB_EVENT_NAME" == schedule && "$published_sha" == "$source_sha" ]]; then
+            build=false
+          fi
+          echo "sha=$source_sha" >> "$GITHUB_OUTPUT"
+          echo "upstream=$upstream_tag" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Test and build Apple Silicon app
+    needs: sync
+    if: needs.sync.outputs.build == 'true'
+    runs-on: macos-15
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.sync.outputs.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: stable
+          targets: aarch64-apple-darwin
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install build dependencies
+        run: |
+          npm ci --prefix app
+          npm ci --prefix extension
+          brew list ffmpeg >/dev/null 2>&1 || brew install ffmpeg
+      - name: Verify customizations and run tests
+        run: |
+          python3 scripts/macos-fork.py verify
+          python3 -m unittest discover -s scripts -p 'test_macos_fork.py'
+          npm test --prefix app
+          npm run typecheck --prefix extension
+          npm test --prefix extension
+          cargo test --locked --workspace --exclude prism-app
+      - name: Set personal release version
+        id: version
+        shell: bash
+        run: |
+          version=$(python3 scripts/macos-fork.py version "$GITHUB_RUN_NUMBER" "$RUNNER_TEMP/macos-release.json")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Build extension and ARM64 sidecar
+        run: |
+          npm run build --prefix extension
+          node scripts/build-sidecar.mjs --target aarch64-apple-darwin
+      - name: Build and sign personal update bundle
+        working-directory: app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
+            echo "::error::Set TAURI_SIGNING_PRIVATE_KEY in this fork's Actions secrets."
+            exit 1
+          fi
+          npm run tauri -- build --target aarch64-apple-darwin --bundles app,dmg --config "$RUNNER_TEMP/macos-release.json"
+      - name: Verify and package release files
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          SOURCE_SHA: ${{ needs.sync.outputs.sha }}
+          UPSTREAM_TAG: ${{ needs.sync.outputs.upstream }}
+        run: |
+          file target/aarch64-apple-darwin/release/bundle/macos/Prism.app/Contents/MacOS/prism
+          test "$(lipo -archs target/aarch64-apple-darwin/release/bundle/macos/Prism.app/Contents/MacOS/prism)" = arm64
+          test "$(lipo -archs target/aarch64-apple-darwin/release/bundle/macos/Prism.app/Contents/MacOS/prism-native-host)" = arm64
+          codesign --verify --deep --strict target/aarch64-apple-darwin/release/bundle/macos/Prism.app
+          hdiutil verify "target/aarch64-apple-darwin/release/bundle/dmg/Prism_${RELEASE_VERSION}_aarch64.dmg"
+          python3 scripts/macos-fork.py package "$RELEASE_VERSION" "$SOURCE_SHA" "$UPSTREAM_TAG"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: personal-macos-release
+          path: dist-release/*
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish to your fork's update channel
+    needs: [sync, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: personal-macos-release
+          path: dist-release
+      - name: Publish a complete release, then make it the latest update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.build.outputs.version }}
+          SOURCE_SHA: ${{ needs.sync.outputs.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist-release
+          sha256sum --check SHA256SUMS.txt
+          release_tag="v$RELEASE_VERSION"
+          if ! gh release view "$release_tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$release_tag" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" \
+              --draft --title "Prism $RELEASE_VERSION — macOS ARM64" --notes-file RELEASE_NOTES.md
+          fi
+          gh release upload "$release_tag" ./* --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$release_tag" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false --latest
+          echo "Download: https://github.com/$GITHUB_REPOSITORY/releases/tag/$release_tag" >> "$GITHUB_STEP_SUMMARY"
