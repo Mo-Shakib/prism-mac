@@ -4,7 +4,7 @@ on:
   push:
     branches: [macos-native]
   schedule:
-    - cron: "23 2 * * *"
+    - cron: "23 2 1,11,21 * *"
   workflow_dispatch:
 
 concurrency:

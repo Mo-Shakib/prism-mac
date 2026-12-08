@@ -6,8 +6,9 @@ The `macos-native` branch maintains the Apple Silicon build with native macOS wi
 controls. Its default branch is also `macos-native`; keep it as the default so scheduled
 Actions and manual runs use the personal pipeline.
 
-The **Personal macOS ARM64** workflow runs after pushes, on manual dispatch, and daily at
-02:23 UTC. It merges the latest stable upstream release into `macos-native`, verifies the
+The **Personal macOS ARM64** workflow runs after pushes, on manual dispatch, and on the
+1st, 11th and 21st of each month at 02:23 UTC (08:23 in Bangladesh). It merges the latest
+stable upstream release into `macos-native`, verifies the
 native controls and personal update channel, runs tests, and builds only
 `aarch64-apple-darwin`. A merge conflict or failed customization check stops the run
 without publishing a replacement. Fix the conflict on this branch and push to retry.
@@ -15,7 +16,7 @@ without publishing a replacement. Fix the conflict on this branch and push to re
 Successful builds publish a DMG and signed updater archive to
 <https://github.com/Mo-Shakib/prism-mac/releases/latest>. Versions use
 `<upstream-version>-mac.<workflow-run-number>`, so rebuilding the same upstream version
-still gives the updater a newer revision. Unchanged daily checks skip the build once
+still gives the updater a newer revision. Unchanged scheduled checks skip the build once
 that source commit has a release. Original cross-platform release jobs are disabled in
 this fork; only this workflow may publish its personal update channel.
 
