@@ -12,7 +12,7 @@ import { inkOn, parseHex, setCustomAccent } from "../../lib/color";
 import { formatAgo, formatDate } from "../../lib/format";
 import { getLocale, LANGUAGES, t, tk } from "../../lib/i18n";
 import { needsRepair } from "../../lib/integration";
-import { openUrl, REPO_URL } from "../../lib/links";
+import { openUrl, REPO_URL, UPDATE_REPO_URL } from "../../lib/links";
 import { categoryIcon, displayName } from "../../lib/present";
 import { COMPLETE_SOUNDS, SOUND_FILE_EXTENSIONS } from "../../lib/sounds";
 import { playSound, useApp } from "../../lib/store";
@@ -1490,8 +1490,9 @@ function About() {
   return (
     <div className="about">
       <BrandTile size={72} />
-      <h2>Prism</h2>
+      <h2>{IS_MAC ? "Prism for macOS" : "Prism"}</h2>
       <p className="text-secondary">{t("Version {version}", { version })}</p>
+      {IS_MAC && <p className="text-secondary">{t("Modified macOS build by {maintainer}", { maintainer: "Mo-Shakib" })}</p>}
       <div className="inline" style={{ justifyContent: "center" }}>
         <button type="button" className="btn" onClick={() => void checkForUpdates(true)}>
           <Icon name="refresh-url" size={15} /> {t("Check for updates")}
@@ -1501,9 +1502,14 @@ function About() {
         </button>
       </div>
       <p className="lead">{t("One beam, many rays. A fast multi-connection download manager with browser integration, video downloading, queues, a scheduler and a site grabber.")}</p>
-      <button type="button" className="linkbtn about__star" onClick={() => void openUrl(REPO_URL)}>
-        {t("Prism is open source. Star it on GitHub")}
+      <button type="button" className="linkbtn about__star" onClick={() => void openUrl(UPDATE_REPO_URL)}>
+        {IS_MAC ? t("View fork on GitHub: {repo}", { repo: "Mo-Shakib/prism-mac" }) : t("Prism is open source. Star it on GitHub")}
       </button>
+      {IS_MAC && (
+        <button type="button" className="linkbtn t-small" onClick={() => void openUrl(REPO_URL)}>
+          {t("Based on the original Prism by {author}", { author: "FortoGraphy" })}
+        </button>
+      )}
       <p className="t-small text-tertiary">{t("Inter and JetBrains Mono are used under the SIL Open Font License. yt-dlp, ffmpeg and librqbit are separate projects under their own licenses.")}</p>
     </div>
   );

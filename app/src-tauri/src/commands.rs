@@ -21,8 +21,11 @@ fn err(e: impl std::fmt::Display) -> String {
 }
 
 #[tauri::command]
-pub async fn bootstrap(core: State<'_, Core>) -> CmdResult<Bootstrap> {
-    Ok(core.bootstrap())
+pub async fn bootstrap(core: State<'_, Core>, app: AppHandle) -> CmdResult<Bootstrap> {
+    let mut bootstrap = core.bootstrap();
+    // Release builds can override the app version without changing the engine version.
+    bootstrap.version = app.package_info().version.to_string();
+    Ok(bootstrap)
 }
 
 #[tauri::command]
