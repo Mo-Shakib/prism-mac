@@ -32,7 +32,13 @@ def verify(root=ROOT):
         "app/src/views/Toolbar.tsx": ["!nativeWindowControls && <Caption />"],
         "app/src/components/WindowFrame.tsx": ["!nativeWindowControls", "win.onCloseRequested(close)"],
         "app/src/lib/win.ts": ["nativeWindowControls = inTauri && IS_MAC"],
-        "app/src-tauri/src/windows.rs": ['.decorations(cfg!(target_os = "macos") && kind != "dropzone")'],
+        "app/src-tauri/src/main.rs": [
+            '#[cfg(not(target_os = "macos"))]\n    let _ = window.set_decorations(settings.appearance.system_title_bar);',
+        ],
+        "app/src-tauri/src/windows.rs": [
+            'let native_macos_frame = cfg!(target_os = "macos") && kind != "dropzone";',
+            ".decorations(\n            native_macos_frame",
+        ],
         "app/src/lib/links.ts": [f'https://github.com/{REPOSITORY}'],
         "app/src/views/UpdateBanner.tsx": ['`${UPDATE_REPO_URL}/releases`'],
     }

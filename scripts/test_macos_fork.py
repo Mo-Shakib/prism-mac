@@ -47,7 +47,7 @@ class ChannelTests(unittest.TestCase):
     def test_guard_blocks_losing_native_controls_or_restoring_official_updates(self):
         names = ["app/src-tauri/tauri.macos.conf.json", "packaging/macos/updater.pub",
                  "app/src/views/Toolbar.tsx", "app/src/components/WindowFrame.tsx",
-                 "app/src/lib/win.ts", "app/src-tauri/src/windows.rs", "app/src/lib/links.ts",
+                 "app/src/lib/win.ts", "app/src-tauri/src/main.rs", "app/src-tauri/src/windows.rs", "app/src/lib/links.ts",
                  "app/src/views/UpdateBanner.tsx", ".github/workflows/release.yml"]
         with tempfile.TemporaryDirectory() as folder:
             root = pathlib.Path(folder)
@@ -72,6 +72,15 @@ class ChannelTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     fork.verify(root)
             path.write_text(json.dumps(original))
+            main = root / "app/src-tauri/src/main.rs"
+            source = main.read_text()
+            main.write_text(source.replace(
+                '#[cfg(not(target_os = "macos"))]\n    let _ = window.set_decorations',
+                "let _ = window.set_decorations",
+            ))
+            with self.assertRaisesRegex(ValueError, "app/src-tauri/src/main.rs"):
+                fork.verify(root)
+            main.write_text(source)
             toolbar = root / "app/src/views/Toolbar.tsx"
             toolbar.write_text(toolbar.read_text().replace("!nativeWindowControls && <Caption />", "<Caption />"))
             with self.assertRaises(ValueError):

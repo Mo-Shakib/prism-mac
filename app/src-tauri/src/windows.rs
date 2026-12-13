@@ -300,16 +300,21 @@ fn create(app: &AppHandle, kind: &str, label: &str, route: &str) -> tauri::Resul
     let (min_w, min_h) = min_size(&sp);
     let (min_w, min_h) = ((min_w * zoom).min(width), (min_h * zoom).min(height));
     let init = format!("if (!location.hash) history.replaceState(null, '', '#{route}');");
+    // The drop zone stays a floating circle; other macOS windows use AppKit controls.
+    let native_macos_frame = cfg!(target_os = "macos") && kind != "dropzone";
     let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
         .initialization_script(&init)
         .title(sp.title)
         .inner_size(width, height)
         .min_inner_size(min_w, min_h)
         .resizable(sp.resizable)
-        // The drop zone stays a floating circle; other macOS windows use AppKit controls.
-        .decorations(cfg!(target_os = "macos") && kind != "dropzone")
+        .decorations(
+            native_macos_frame
+                || (!matches!(kind, "mini" | "dropzone")
+                    && app.state::<Core>().settings().appearance.system_title_bar),
+        )
         .transparent(true)
-        .shadow(cfg!(target_os = "macos") && kind != "dropzone")
+        .shadow(native_macos_frame)
         .always_on_top(sp.always_on_top)
         .skip_taskbar(matches!(kind, "mini" | "dropzone"))
         // Windows: hidden until the page has painted (no white flash). macOS and Linux: shown

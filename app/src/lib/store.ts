@@ -5,6 +5,7 @@ import { create } from "zustand";
 import { api, onCoreEvent } from "./api";
 import { parseHex, setCustomAccent } from "./color";
 import { customSoundFile, NATIVE_SOUNDS, soundFile } from "./sounds";
+import { nativeWindowControls } from "./win";
 import { applyZoom, uiZoom } from "./zoom";
 import type {
   Bootstrap,
@@ -230,6 +231,7 @@ export function applyAppearance(s: Settings) {
     a.motion === "reduced" || (a.motion === "system" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   root.classList.toggle("reduce-motion", !!reduced);
   root.classList.toggle("window-material", a.windowMaterial && nativeMaterial);
+  root.classList.toggle("system-frame", !nativeWindowControls && !!a.systemTitleBar);
   applyZoom(uiZoom(s));
 }
 
